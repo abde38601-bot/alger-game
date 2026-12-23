@@ -1,0 +1,53 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>مدينة الجزائر — Open World</title><style>*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:Arial,sans-serif}canvas{display:block;width:100%;height:100%;touch-action:none}.hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 3px #000}.top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;direction:ltr}.pill{background:#111b;border:1px solid #fff4;border-radius:14px;padding:8px 12px;font-weight:700}.mission{position:absolute;top:72px;right:12px;background:#111d;border:1px solid #ffc107;border-radius:12px;padding:10px 14px;max-width:min(260px,calc(100% - 166px));text-align:right}.controls{position:absolute;bottom:20px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:end;direction:ltr}.joy{width:112px;height:112px;border-radius:50%;background:#0008;border:2px solid #fff5;position:relative;pointer-events:auto}.knob{width:48px;height:48px;border-radius:50%;background:#fff7;position:absolute;left:30px;top:30px}.buttons{display:flex;gap:12px;pointer-events:auto}.btn{width:68px;height:68px;border-radius:50%;border:2px solid #fff6;background:#0009;color:#fff;font-size:22px;font-weight:bold}.small{position:absolute;bottom:145px;right:18px;background:#000b;padding:8px 12px;border-radius:10px;font-size:13px}.start{position:fixed;inset:0;background:linear-gradient(#0008,#000c),url('concept.jpg') center/cover;display:flex;align-items:center;justify-content:center;color:white;text-align:center}.card{background:#101010e8;border:1px solid #ffd54a55;border-radius:22px;padding:24px;max-width:360px;margin:20px}.card h1{margin:0 0 8px;color:#ffd23c}.card button{border:0;border-radius:14px;padding:14px 28px;background:#ffd23c;font-weight:900;font-size:18px}.hidden{display:none}</style></head><body><canvas id="c"></canvas><div class="hud"><div class="top"><div class="pill">❤️ <span id="hp">100</span></div><div class="pill">💰 <span id="money">2500</span></div><div class="pill">⭐ <span id="wanted">0</span></div></div><div class="mission">🎯 <b>المهمة الحالية</b><br><span id="mission">اذهب إلى النقطة الصفراء</span></div><div class="small">WASD / الأسهم للحركة • قرب السيارة اضغط 🚗 أو E</div><div class="controls"><div class="joy" id="joy"><div class="knob" id="knob"></div></div><div class="buttons"><button class="btn" id="car">🚗</button><button class="btn" id="run">🏃</button><button class="btn" id="act">👊</button></div></div></div><div class="start" id="start"><div class="card"><h1>مدينة الجزائر</h1><p>نسخة تجريبية 3.0 — عالم مفتوح للموبايل</p><p>استكشف المدينة، اركب السيارات، واجمع المال وأنجز المهمة.</p><button id="play">ابدأ اللعب</button></div></div><script>
+const $=id=>document.getElementById(id),c=$('c'),x=c.getContext('2d');let W,H;
+function resize(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}addEventListener('resize',resize);resize();
+const WW=3600,WH=2400,rx=i=>220+i*560,ry=j=>220+j*340,rnd=n=>Math.floor(Math.random()*n);
+const buildings=[];for(let i=-1;i<6;i++)for(let j=-1;j<6;j++){if(i===2&&j===0)continue;const X=Math.max(0,290+i*560),Y=Math.max(0,290+j*340),R=Math.min(WW,710+i*560),B=Math.min(WH,490+j*340);if(R>X&&B>Y)buildings.push({x:X,y:Y,w:R-X,h:B-Y,col:['#d5c8aa','#b9c8d4','#c4a88b'][(i+j+3)%3]})}
+buildings.push({x:1520,y:450,w:200,h:40,col:'#d9d2bd'});
+let p={x:rx(3),y:ry(3),a:0,hp:100,money:2500,wanted:0,car:null},run=false,keys={},joy={x:0,y:0},calm=0,msg=0,last=0,target;
+const cars=[];for(let i=0;i<18;i++)cars.push({x:rx(i%6)+150,y:ry(1+(i/6|0)*2)+22,a:0,col:['#222','#b83b32','#eee'][i%3]});
+const cops=[];for(let i=0;i<6;i++){const q={hx:rx(i),hy:ry(i%2?5:1)};q.x=q.hx;q.y=q.hy;cops.push(q)}
+function newTarget(){do{target={x:rx(rnd(6)),y:ry(rnd(7))}}while(Math.hypot(target.x-p.x,target.y-p.y)<600)}newTarget();
+function blocked(X,Y,r,me){if(X<r||Y<r||X>WW-r||Y>WH-r)return true;
+if(buildings.some(b=>Math.hypot(X-Math.max(b.x,Math.min(X,b.x+b.w)),Y-Math.max(b.y,Math.min(Y,b.y+b.h)))<r))return true;
+return cars.some(q=>q!==me&&q!==p.car&&Math.hypot(q.x-X,q.y-Y)<r+22)}
+function slide(o,dx,dy,r){if(!blocked(o.x+dx,o.y,r))o.x+=dx;if(!blocked(o.x,o.y+dy,r))o.y+=dy}
+function update(k){let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x,dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+joy.y;const m=Math.hypot(dx,dy);
+if(m>.1){const s=(p.car?6:run?4.5:2.7)*k/Math.max(1,m);p.a=Math.atan2(dy,dx);slide(p,dx*s,dy*s,p.car?22:14)}
+let near=false;for(const q of cops){let tx=q.hx,ty=q.hy,v=1.5;const d=Math.hypot(p.x-q.x,p.y-q.y);if(d<300)near=true;
+if(p.wanted&&d<250+p.wanted*150){tx=p.x;ty=p.y;v=1.8+p.wanted*.3;if(d<32&&!p.car)p.hp-=.25*k;if(d<48&&p.car)p.hp-=.1*k}
+const e=Math.hypot(tx-q.x,ty-q.y);if(e>24)slide(q,(tx-q.x)/e*v*k,(ty-q.y)/e*v*k,12)}
+calm=p.wanted&&!near?calm+k:0;if(calm>600){p.wanted--;calm=0}
+if(p.hp<=0){beep(110,.6,'sawtooth');Object.assign(p,{x:rx(3),y:ry(3),hp:100,wanted:0,car:null,money:Math.max(0,p.money-200)});cops.forEach(q=>{q.x=q.hx;q.y=q.hy});say('طاحوك! خسرت 200$');save()}
+if(Math.hypot(target.x-p.x,target.y-p.y)<55){p.money+=500;save();beep(660,.15);setTimeout(()=>beep(990,.25),120);say('تمت المهمة! +500$');newTarget()}
+if(msg>0)msg-=k;if(p.wanted&&(siren-=k)<=0){siren=30;beep(au&&(au.currentTime%1<.5)?700:520,.2,'sine')}}
+function say(t){$('mission').textContent=t;msg=150}
+try{const m=+localStorage.getItem('dz_money');if(m>0||localStorage.getItem('dz_money')==='0')p.money=m}catch(e){}
+function save(){try{localStorage.setItem('dz_money',p.money)}catch(e){}}
+let au;function beep(f,d,type){if(!au)return;const o=au.createOscillator(),g=au.createGain();o.type=type||'square';o.frequency.value=f;g.gain.setValueAtTime(.08,au.currentTime);g.gain.exponentialRampToValueAtTime(.001,au.currentTime+d);o.connect(g);g.connect(au.destination);o.start();o.stop(au.currentTime+d)}
+let siren=0;
+function map(){const s=130/WW,ox=12,oy=64;x.fillStyle='#000a';x.fillRect(ox,oy,130,WH*s);x.fillStyle='#888';for(let i=0;i<6;i++)x.fillRect(ox+rx(i)*s-1,oy,2,WH*s);for(let j=0;j<7;j++)x.fillRect(ox,oy+ry(j)*s-1,130,2);
+const dot=(q,col,r)=>{x.fillStyle=col;x.beginPath();x.arc(ox+q.x*s,oy+q.y*s,r,0,7);x.fill()};cops.forEach(q=>dot(q,'#4af',2.5));dot(target,'#ffd21f',4);dot(p,'#fff',3.5)}
+function car(q,X,Y){x.save();x.translate(X,Y);x.rotate(q.a);x.fillStyle='#111';for(const a of[-27,15])for(const b of[-19,12])x.fillRect(a,b,12,7);x.fillStyle=q.col;x.fillRect(-34,-16,68,32);x.fillStyle='#6ab';x.fillRect(-16,-12,26,24);x.restore()}
+function draw(){const cx=p.x-W/2,cy=p.y-H/2;x.fillStyle='#111';x.fillRect(0,0,W,H);x.save();x.translate(-cx,-cy);
+x.fillStyle='#6c9b54';x.fillRect(0,0,WW,WH);x.fillStyle='#3a3a3a';for(let j=0;j<7;j++)x.fillRect(0,ry(j)-50,WW,100);for(let i=0;i<7;i++)x.fillRect(rx(i)-50,0,100,WH);
+for(const b of buildings){x.fillStyle=b.col;x.fillRect(b.x,b.y,b.w,b.h);x.fillStyle='#6b7f8e';for(let a=30;a<b.w-30;a+=58)for(let d=30;d<b.h-30;d+=45)x.fillRect(b.x+a,b.y+d,25,22)}
+x.fillStyle='#d9d2bd';x.beginPath();x.moveTo(1520,450);x.lineTo(1620,295);x.lineTo(1720,450);x.lineTo(1670,450);x.lineTo(1620,360);x.lineTo(1570,450);x.fill();
+x.fillStyle='#ffd21f';x.beginPath();x.arc(target.x,target.y,30,0,7);x.fill();x.fillStyle='#111';x.beginPath();x.arc(target.x,target.y,10,0,7);x.fill();
+for(const q of cars)if(q!==p.car)car(q,q.x,q.y);
+for(const q of cops){x.fillStyle='#233b70';x.fillRect(q.x-12,q.y-18,24,36);x.fillStyle='#f33';x.fillRect(q.x-8,q.y-25,7,5);x.fillStyle='#35f';x.fillRect(q.x+1,q.y-25,7,5)}
+if(p.car){p.car.a=p.a;car(p.car,p.x,p.y)}else{x.fillStyle='#171717';x.fillRect(p.x-12,p.y-12,24,28);x.fillStyle='#f0b48d';x.beginPath();x.arc(p.x,p.y-16,9,0,7);x.fill()}
+x.restore();map();
+const t=Math.atan2(target.y-p.y,target.x-p.x);x.save();x.translate(W/2+Math.cos(t)*70,H/2+Math.sin(t)*70);x.rotate(t);x.fillStyle='#ffd21f';x.beginPath();x.moveTo(14,0);x.lineTo(-8,-9);x.lineTo(-8,9);x.fill();x.restore();
+if(msg<=0)$('mission').textContent='اذهب إلى النقطة الصفراء: '+Math.round(Math.hypot(target.x-p.x,target.y-p.y))+'m';
+$('hp').textContent=Math.ceil(p.hp);$('money').textContent=p.money;$('wanted').textContent=p.wanted}
+let playing=false;function loop(t){const k=Math.min(3,(t-last)/16.67)||1;last=t;if(playing)update(k);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+function toggleCar(){if(p.car){const q=p.car;for(const[a,b]of[[0,48],[0,-48],[60,0],[-60,0]]){q.x=p.x;q.y=p.y;p.car=null;if(!blocked(p.x+a,p.y+b,14)){p.x+=a;p.y+=b;return}p.car=q}say('ما كاش بلاصة للنزول هنا')}else{const q=cars.find(q=>Math.hypot(q.x-p.x,q.y-p.y)<75);if(q){p.car=q;p.x=q.x;p.y=q.y;beep(180,.3,'sawtooth')}else say('قرّب من طاموبيل')}}
+const punch=()=>{p.wanted=Math.min(5,p.wanted+1);calm=0;beep(90,.1)};
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if(e.repeat)return;if(k===' ')punch();if(k==='e')toggleCar();if(k==='shift')run=!run});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);addEventListener('blur',()=>keys={});
+$('car').onclick=toggleCar;$('act').onclick=punch;$('run').onclick=e=>{run=!run;e.currentTarget.style.borderColor=run?'#ffd23c':''};$('play').onclick=()=>{const A=window.AudioContext||window.webkitAudioContext;if(A){au=au||new A();au.resume()}playing=true;$('start').classList.add('hidden')};
+const J=$('joy'),K=$('knob');J.style.touchAction='none';let id=null;
+function jm(e){if(e.pointerId!==id)return;const r=J.getBoundingClientRect(),a=e.clientX-r.left-r.width/2,b=e.clientY-r.top-r.height/2,m=Math.max(40,Math.hypot(a,b));joy={x:a/m,y:b/m};K.style.left=30+joy.x*30+'px';K.style.top=30+joy.y*30+'px'}
+function je(e){if(e.pointerId!==id)return;id=null;joy={x:0,y:0};K.style.left=K.style.top='30px'}
+J.onpointerdown=e=>{id=e.pointerId;J.setPointerCapture(id);jm(e)};J.onpointermove=jm;J.onpointerup=J.onpointercancel=je;
+</script></body></html>
